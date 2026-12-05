@@ -1,0 +1,53 @@
+name: Wedding expedition reminders
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 8,18 * * *'
+      timezone: 'Europe/London'
+permissions:
+  contents: read
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send reminder
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          EVENT: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$NTFY_TOPIC" ]]; then echo "NTFY_TOPIC secret is missing"; exit 1; fi
+          export TZ=Europe/London
+          if [[ "$(date +%F)" > "2027-09-24" ]]; then exit 0; fi
+          weekday=$(date +%u)
+          hour=$(date +%H)
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            message="Base camp radio check! Your wedding expedition reminders are connected."
+          elif [[ "$hour" -lt 14 ]]; then
+            case "$weekday" in
+              1) message="New expedition week! Twelve little missions, one big adventure." ;;
+              2) message="Stretch now or walk down the aisle like a rusty gate." ;;
+              3) message="Your trainers have filed a missing persons report." ;;
+              4) message="Summit forecast: a chance of squats with scattered snacks." ;;
+              5) message="Friday fitness patrol. Even mountain goats take rest days." ;;
+              6) message="Adventure time! The hills are calling, and they are not on mute." ;;
+              7) message="Sunday summit check: celebrate what you have done and rest." ;;
+            esac
+          else
+            case "$weekday" in
+              1) message="Base camp check-in: have you ticked off today's stretch?" ;;
+              2) message="A little gym session beats a large imaginary one." ;;
+              3) message="It is a run, not an Everest expedition. Easy pace counts!" ;;
+              4) message="Time to check your mission list. Snacks are not a checkbox." ;;
+              5) message="Goblet squats, not goblin squats. Check your weekly progress!" ;;
+              6) message="Long walk done? If not, the hills will still be there tomorrow." ;;
+              7) message="Last check-in before Monday's fresh start. No cramming required." ;;
+            esac
+          fi
+          curl --fail --silent --show-error --max-time 30 --retry 2 \
+            -H "Title: The Wedding Expedition" \
+            -H "Tags: mountain" \
+            -H "Click: https://thekitvault123.github.io/Thewedding/" \
+            -d "$message" "https://ntfy.sh/$NTFY_TOPIC" >/dev/null
